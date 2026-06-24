@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Upload, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import { extractTextFromPdf } from '../services/pdfParser';
-import { Sparkles } from 'lucide-react';
 
 interface Screen1InputProps {
   onAnalyze: (cvText: string, jdText: string) => void;
@@ -203,7 +202,7 @@ export const Screen1Input: React.FC<Screen1InputProps> = ({
               </>
             ) : (
               <>
-                <Sparkles size={16} />
+                <FileText size={16} />
                 Analyze CV & Find Gaps
               </>
             )}
