@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Upload, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import { extractTextFromPdf } from '../services/pdfParser';
+import { Sparkles } from 'lucide-react';
 
 interface Screen1InputProps {
   onAnalyze: (cvText: string, jdText: string) => void;
