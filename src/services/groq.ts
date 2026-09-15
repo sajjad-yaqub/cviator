@@ -17,6 +17,80 @@ export interface QuestionItem {
 }
 
 /**
+ * Robustly parse JSON from text that might contain reasoning traces, markdown code blocks, or extra text.
+ */
+function parseJsonFromText<T>(text: string): T {
+  const trimmed = text.trim();
+
+  // 1. Try direct JSON parse
+  try {
+    return JSON.parse(trimmed);
+  } catch (e) {
+    // Continue
+  }
+
+  // 2. Try markdown code block regex ```json ... ``` or ``` ... ```
+  const codeBlockMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (codeBlockMatch && codeBlockMatch[1]) {
+    try {
+      return JSON.parse(codeBlockMatch[1].trim());
+    } catch (e) {
+      // Continue
+    }
+  }
+
+  // 3. Find JSON object ({...}) or array ([...]) substring
+  const firstBrace = trimmed.indexOf('{');
+  const firstBracket = trimmed.indexOf('[');
+
+  let start = -1;
+  let end = -1;
+
+  if (firstBrace !== -1 && (firstBracket === -1 || firstBrace < firstBracket)) {
+    start = firstBrace;
+    end = trimmed.lastIndexOf('}');
+  } else if (firstBracket !== -1) {
+    start = firstBracket;
+    end = trimmed.lastIndexOf(']');
+  }
+
+  if (start !== -1 && end !== -1 && end > start) {
+    const jsonSub = trimmed.substring(start, end + 1);
+    try {
+      return JSON.parse(jsonSub);
+    } catch (e) {
+      // Continue
+    }
+  }
+
+  throw new Error(`Failed to parse JSON response from Groq. Raw output snippet: "${trimmed.slice(0, 150)}..."`);
+}
+
+/**
+ * Strip reasoning headers (e.g. **Reasoning:** ...) from text responses if present.
+ */
+function stripReasoningText(text: string): string {
+  let cleaned = text.trim();
+
+  // Remove leading reasoning block if markdown headers exist
+  if (cleaned.includes('# ')) {
+    const firstHeader = cleaned.indexOf('# ');
+    const reasoningPos = cleaned.search(/(\*\*Reasoning:?\*\*|Reasoning:)/i);
+    if (reasoningPos !== -1 && reasoningPos < firstHeader) {
+      cleaned = cleaned.substring(firstHeader).trim();
+    }
+  } else if (cleaned.search(/^(\*\*Reasoning:?\*\*|Reasoning:)/i) !== -1) {
+    // If no markdown header, split by double newlines after reasoning block
+    const parts = cleaned.split(/\n\s*\n/);
+    if (parts.length > 1) {
+      cleaned = parts.slice(1).join('\n\n').trim();
+    }
+  }
+
+  return cleaned;
+}
+
+/**
  * Generic helper to make REST calls to the Groq API.
  */
 async function callGroq(
@@ -81,7 +155,7 @@ Compare the CV against the JD. Return:
 
 Do not guess or assume skills/experience not explicitly stated in the CV text.
 
-You MUST respond strictly with a valid JSON object matching this schema. Do not include markdown code block formatting like \`\`\`json or any explanations. Just return the raw JSON object:
+CRITICAL: Do NOT output any reasoning, thinking traces, or explanations. Output ONLY valid JSON matching this schema:
 {
   "score": number, // 0-100
   "covered": [
@@ -106,7 +180,7 @@ ${jdText}
 `;
 
   const responseText = await callGroq(systemInstruction, prompt, apiKey, true);
-  const parsed: AnalysisResult = JSON.parse(responseText);
+  const parsed: AnalysisResult = parseJsonFromText<AnalysisResult>(responseText);
   
   return {
     score: typeof parsed.score === 'number' ? parsed.score : 0,
@@ -130,7 +204,7 @@ export async function generateTargetedQuestions(
     `You are a professional technical recruiter. For the list of partial and missing requirements in the candidate's CV compared to the Job Description (JD), generate exactly one short, tailored question for each requirement to ask the candidate.
 The questions should ask them to clarify if they have experience with this requirement, and if so, to describe details (e.g. projects, duration, context, or tools).
 
-Format the response strictly as a JSON array of objects:
+CRITICAL: Do NOT output any reasoning, thinking traces, or explanations. Format the response strictly as a JSON array of objects:
 [
   {
     "requirement": "the exact requirement string provided",
@@ -148,7 +222,7 @@ ${missing.map(m => `- ${m}`).join('\n')}
 
   try {
     const responseText = await callGroq(systemInstruction, prompt, apiKey, true);
-    const parsed = JSON.parse(responseText);
+    const parsed = parseJsonFromText<QuestionItem[]>(responseText);
     return Array.isArray(parsed) ? parsed : [];
   } catch (error) {
     console.error('Error generating questions via Groq:', error);
@@ -189,7 +263,8 @@ STRICT RULES:
 (3) If the user answered 'I don't have this' for something, do not include that skill/requirement in the CV at all.
 (4) You may rephrase, reorder, and re-emphasize existing content to align with the JD's language, but every fact must trace back to the source material.
 (5) Output the CV in clean structured Markdown format containing standard sections (Summary, Experience, Skills, Education, etc.). Use headers, lists, and bold text for professional presentation. Do not include any meta commentary before or after the CV. Just output the CV.
-(6) You MUST preserve the candidate's name (formatted as a level-1 Markdown header, e.g. '# Candidate Name') and their contact info (email, phone, links) at the absolute top of the rewritten CV, exactly as they appeared in the original CV. Do not drop or omit these details.`;
+(6) You MUST preserve the candidate's name (formatted as a level-1 Markdown header, e.g. '# Candidate Name') and their contact info (email, phone, links) at the absolute top of the rewritten CV, exactly as they appeared in the original CV. Do not drop or omit these details.
+(7) CRITICAL: Do NOT output any reasoning, thinking traces, or preamble. Output ONLY the markdown CV directly starting with '# Candidate Name'.`;
 
   const formattedAnswers = answers
     .map((item) => {
@@ -208,5 +283,6 @@ ${jdText}
 ${formattedAnswers}
 `;
 
-  return await callGroq(systemInstruction, prompt, apiKey, false);
+  const responseText = await callGroq(systemInstruction, prompt, apiKey, false);
+  return stripReasoningText(responseText);
 }
