@@ -33,7 +33,7 @@ async function callGroq(
         'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'openai/gpt-oss-120b',
+        model: 'groq/compound',
         messages: [
           { role: 'system', content: systemInstruction },
           { role: 'user', content: prompt },
