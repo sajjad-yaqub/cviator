@@ -12,31 +12,7 @@ function readText(response: unknown): string {
   return text;
 }
 
-async function askGemini(apiKey: string, instructions: string, input: string, schema?: { name: string; schema: JsonSchema }): Promise<string> {
-  const model = process.env["GEMINI_MODEL"] || "gemini-2.5-flash";
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: instructions }] },
-      contents: [{ role: "user", parts: [{ text: input }] }],
-      generationConfig: schema ? { responseMimeType: "application/json", responseJsonSchema: schema.schema } : {},
-    }),
-  });
-  if (!res.ok) {
-    console.error("Gemini request failed", res.status, (await res.text()).slice(0, 500));
-    if (res.status === 429) throw new Error("The AI is busy right now. Please wait a moment and try again.");
-    throw new Error("The AI could not process this request. Please try again.");
-  }
-  const json = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-  const text = (json.candidates?.[0]?.content?.parts ?? []).map(p => p.text ?? "").join("").trim();
-  if (!text) throw new Error("The AI returned an empty response. Please try again.");
-  return text;
-}
-
 async function ask(instructions: string, input: string, schema?: { name: string; schema: JsonSchema }): Promise<string> {
-  const geminiKey = process.env["GEMINI_API_KEY"];
-  if (geminiKey) return askGemini(geminiKey, instructions, input, schema);
   try {
     const response = await generateResponse({
       model: "openai/gpt-6.1-sol",
