@@ -1,32 +1,41 @@
-# React + TypeScript + Vite
+# CViator
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A five-step CV tailoring workspace. Upload a PDF resume, paste a job description, and CViator
+shows which requirements you actually cover, asks a couple of short follow-up questions to surface
+experience you never wrote down, rewrites your bullets around the role's own keywords, and exports
+the result as an ATS-friendly resume in one of ten templates.
 
-Currently, two official plugins are available:
+## The flow
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. **Upload** — drop a CV in PDF and paste the job description. Text is extracted in the browser.
+2. **Gaps** — the AI benchmarks your CV against the posting and lists covered, partially covered
+   and missing requirements, each with the exact line of the CV it judged.
+3. **Questions** — one to three targeted questions aimed at the gaps, so real achievements can be
+   added instead of invented ones.
+4. **Rewrite** — your bullets are rewritten around the job's language, using only what you supplied.
+5. **Templates** — preview the tailored CV in ten layouts and download it as a PDF.
 
-## React Compiler
+## Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- [TanStack Start](https://tanstack.com/start) (React 19, Vite)
+- Built-in AI gateway for analysis, questions and rewriting (`src/lib/cviator.functions.ts`)
+- pdf.js for CV text extraction, loaded only in the browser (`src/lib/cviator-pdf.ts`)
+- Lovable Cloud (Supabase) enabled — no CV data is stored yet
 
-## Expanding the Oxlint configuration
+## Development
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+bun install
+bun run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Tests: `bun run test` (vitest). Typecheck: `bunx tsc -b --noEmit`.
+
+## Notes
+
+- Analysis runs server-side as a server function; nothing is sent to the AI until you press
+  Analyze, and no copy of your CV is kept afterwards.
+- The visual styles captured from the original site live in `src/styles/site.css`; the
+  five-step flow styles are in `src/styles/workflow.css`.
+- `src/routes/api/sync-repo.ts` was a one-off maintenance endpoint used to publish this branch
+  and is expected to be deleted.
