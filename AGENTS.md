@@ -33,3 +33,5 @@ use the editor.
 - Keep imported page markup and interaction repairs in its route file, with source styling and assets separate, to preserve captured structure and CSS behavior.
 - Keep CV processing on server functions using the built-in AI; never fabricate analysis results when the AI fails.
 - Load PDF.js and its bundled worker from browser event handlers so PDF extraction does not enter SSR; render escaped CV Markdown before print export.
+
+- AI calls use Google Gemini directly when GEMINI_API_KEY is set (for self-hosting on Vercel), otherwise the built-in Lovable AI; keeps both hosts working.
